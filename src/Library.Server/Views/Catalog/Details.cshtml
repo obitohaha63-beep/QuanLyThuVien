@@ -1,0 +1,21 @@
+@model BookDto
+@{ ViewData["Title"] = Model.Title; var reviews = (List<ReviewDto>)ViewBag.Reviews; }
+<a href="/" class="ui-button ui-button--text">← Về bộ sưu tập</a>
+<section class="detail-grid mt-3"><img class="detail-cover" src="@Url.Content("~/"+Model.ImagePath)" alt="Bìa @Model.Title"/><div><p class="ui-eyebrow">@Model.Categories</p><h1 class="ui-title">@Model.Title</h1><p class="ui-lead">@Model.Authors</p><p class="ui-prose">@Model.Description</p><hr class="ui-divider"/><p>ISBN @Model.Isbn · @Model.Publisher · @Model.Year</p><div class="ui-notice">● @Model.Available bản có sẵn trên tổng @Model.TotalCopies bản sao · ★ @Model.AverageRating.ToString("0.0") (@Model.ReviewCount đánh giá)</div>
+<p>Ngôn ngữ: @Model.Language · Số trang: @(Model.PageCount?.ToString() ?? "Chưa cập nhật")</p><p class="ui-help">Vị trí kệ: @(Model.AvailableLocations.Count == 0 ? "Hiện không có bản trên kệ." : string.Join(", ", Model.AvailableLocations))</p>
+@if (ViewBag.IsReader == true)
+{
+    @if (Model.Available > 0) { <form asp-controller="ReaderActions" asp-action="Borrow" method="post"><input type="hidden" name="bookId" value="@Model.Id"/><button class="ui-button ui-button--primary">Gửi yêu cầu mượn · Thời hạn theo chính sách</button></form> }
+    else { <form asp-controller="ReaderActions" asp-action="Reserve" method="post"><input type="hidden" name="bookId" value="@Model.Id"/><button class="ui-button ui-button--primary">Đặt trước sách</button></form> }
+}
+else if (User.Identity?.IsAuthenticated != true) { <a class="ui-button ui-button--primary" href="/Account/Login">Đăng nhập để mượn hoặc đặt trước</a> }
+<p class="ui-help mt-3">Yêu cầu mượn Web chỉ giữ tạm bản sao. Thủ thư xác nhận tại quầy và tạo phiếu mượn chính thức.</p>
+</div></section>
+<section class="ui-section"><div class="ui-section-heading"><span class="ui-section-number">02 /</span><h2>Đánh giá từ bạn đọc</h2></div>
+@if (ViewBag.IsReader == true)
+{
+    <form asp-controller="Catalog" asp-action="Review" method="post" class="ui-card"><input type="hidden" name="BookId" value="@Model.Id"/><label class="ui-field">Số sao<select name="Stars"><option value="5">5 sao</option><option value="4">4 sao</option><option value="3">3 sao</option><option value="2">2 sao</option><option value="1">1 sao</option></select></label><label class="ui-field">Bình luận<textarea name="Comment" maxlength="1000" rows="3" placeholder="Chia sẻ cảm nhận của bạn…"></textarea></label><button class="ui-button ui-button--secondary">Lưu / cập nhật đánh giá</button><p class="ui-help">Bạn cần từng mượn sách này. Mỗi độc giả có một đánh giá cho mỗi đầu sách.</p></form>
+}
+<div class="book-grid mt-3">@foreach (var review in reviews) {<article class="ui-card"><p class="ui-eyebrow">@review.ReaderName · ★ @review.Stars / 5</p><p class="ui-prose">@review.Comment</p><small>@review.CreatedAt.AddHours(7).ToString("dd/MM/yyyy")</small></article>}</div>
+@if (reviews.Count == 0) { <p class="ui-empty">Chưa có đánh giá cho đầu sách này.</p> }
+</section>
