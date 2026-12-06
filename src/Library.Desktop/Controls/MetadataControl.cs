@@ -3,12 +3,12 @@ using Library.Desktop.Services;
 namespace Library.Desktop.Controls;
 internal partial class MetadataControl : UserControl
 {
-    private LibraryApiClient? api;
+    private MetadataApiClient? metadataApi;
     private int? selectedId;
     private bool ready;
 
     public MetadataControl() { InitializeComponent(); }
-    internal void Connect(LibraryApiClient client) => api = client;
+    internal void Connect(MetadataApiClient client) => metadataApi = client;
     private string Kind => kindCombo.SelectedIndex switch { 1 => "categories", 2 => "publishers", _ => "authors" };
 
     private void MetadataControl_Load(object? sender, EventArgs e)
@@ -19,7 +19,8 @@ internal partial class MetadataControl : UserControl
     }
     private async Task LoadAsync()
     {
-        var meta = await Ui.RequireApi(api).GetAsync<MetadataDto>("api/books/metadata");
+        var meta = await (metadataApi ?? throw new InvalidOperationException("Chưa kết nối MetadataApiClient."))
+            .GetMetadataAsync();
         grid.DataSource = Kind switch { "categories" => meta.Categories, "publishers" => meta.Publishers, _ => meta.Authors };
     }
     private async void loadButton_Click(object? sender, EventArgs e) => await Ui.RunAsync(this, LoadAsync, statusLabel);
@@ -60,7 +61,8 @@ internal partial class MetadataControl : UserControl
     {
         await Ui.RunAsync(this, async () =>
         {
-            await Ui.RequireApi(api).SaveAsync($"api/metadata/{Kind}" + (selectedId.HasValue ? $"/{selectedId}" : ""), new NamedRequest(nameBox.Text), selectedId.HasValue);
+            await (metadataApi ?? throw new InvalidOperationException("Chưa kết nối MetadataApiClient."))
+                .SaveMetadataAsync(Kind, selectedId, new NamedRequest(nameBox.Text));
             await LoadAsync();
         }, statusLabel);
     }
@@ -72,7 +74,8 @@ internal partial class MetadataControl : UserControl
         if (MessageBox.Show(this, "Chỉ xóa được danh mục chưa được sách sử dụng. Tiếp tục?", "Xác nhận xóa", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         await Ui.RunAsync(this, async () =>
         {
-            await Ui.RequireApi(api).DeleteAsync($"api/metadata/{Kind}/{id}");
+            await (metadataApi ?? throw new InvalidOperationException("Chưa kết nối MetadataApiClient."))
+                .DeleteMetadataAsync(Kind, id);
             selectedId = null;
             nameBox.Clear();
             await LoadAsync();
