@@ -7,7 +7,7 @@ using System.Security.Claims;
 namespace Library.Server.Services;
 
 /// <summary>Coordinates public registration with Identity-backed account creation.</summary>
-public sealed class AuthService(LibraryDbContext db, UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn) : IAuthService
+public sealed class AuthService(LibraryDbContext db, UserManager<ApplicationUser> users) : IAuthService
 {
     /// <summary>Creates the account and reader profile submitted by the PRD registration form.</summary>
     public async Task<OperationResult> RegisterReaderAsync(RegisterVm model)
@@ -38,7 +38,7 @@ public sealed class AuthService(LibraryDbContext db, UserManager<ApplicationUser
             return OperationResult.Failed("ROLE_ASSIGNMENT", string.Join(" ", assigned.Errors.Select(error => error.Description)));
         }
 
-        var profile = Reader.CreatePending(Guid.NewGuid(), model);
+        var profile = Reader.CreatePending(user.Id, model);
         profile.AccountId = user.Id;
         user.CardNumber = profile.CardCode;
         db.Readers.Add(profile);
@@ -58,8 +58,8 @@ public sealed class AuthService(LibraryDbContext db, UserManager<ApplicationUser
         if (user?.Active != true)
             return new AuthResult(false, null, null, null, "INVALID_CREDENTIALS", "Thông tin đăng nhập không hợp lệ.");
 
-        var result = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
-        if (!result.Succeeded)
+        var passwordValid = await users.CheckPasswordAsync(user, password);
+        if (!passwordValid)
             return new AuthResult(false, null, null, null, "INVALID_CREDENTIALS", "Thông tin đăng nhập không hợp lệ.");
 
         var role = (await users.GetRolesAsync(user)).SingleOrDefault();

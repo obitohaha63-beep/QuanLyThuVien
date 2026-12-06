@@ -19,17 +19,22 @@ public class Reader
     public bool Active { get; set; } = true;
 
     /// <summary>Creates the pending library-card profile after the Identity user is created.</summary>
-    public static Reader CreatePending(Guid userId, RegisterVm model) => new()
+    /// <param name="userId">Identity user ID (string) from UserManager.CreateAsync.</param>
+    public static Reader CreatePending(string userId, RegisterVm model)
     {
-        Id = userId,
-        CardCode = "TV" + Guid.NewGuid().ToString("N")[..18].ToUpperInvariant(),
-        FullName = model.FullName.Trim(),
-        Email = model.Email.Trim(),
-        Phone = model.PhoneNumber.Trim(),
-        Address = model.Address.Trim(),
-        CardStatus = "PENDING_ACTIVATION",
-        Active = true
-    };
+        var id = Guid.TryParse(userId, out var parsed) ? parsed : Guid.NewGuid();
+        return new Reader
+        {
+            Id = id,
+            CardCode = "TV" + Guid.NewGuid().ToString("N")[..18].ToUpperInvariant(),
+            FullName = model.FullName.Trim(),
+            Email = model.Email.Trim(),
+            Phone = model.PhoneNumber.Trim(),
+            Address = model.Address.Trim(),
+            CardStatus = "PENDING_ACTIVATION",
+            Active = true
+        };
+    }
 
     /// <summary>Updates the reader's contact phone and postal address.</summary>
     public void UpdateProfile(string phone, string address)

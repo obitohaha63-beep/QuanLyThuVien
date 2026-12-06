@@ -23,7 +23,14 @@ public sealed record OperationResult(bool Success, string? ErrorCode, string Mes
 }
 
 /// <summary>Authentication details returned by the Web and Windows Forms sign-in flow.</summary>
-public sealed record AuthResult(bool Success, string? UserId, string? Role, string? Token, string? ErrorCode, string Message);
+public sealed record AuthResult(bool Success, string? UserId, string? Role, string? Token, string? ErrorCode, string Message)
+{
+    /// <summary>Creates a failed authentication result matching the sequence diagram contract.</summary>
+    public static AuthResult Fail(string message) => new(false, null, null, null, "INVALID_CREDENTIALS", message);
+
+    /// <summary>Creates a failed authentication result with a specific error code.</summary>
+    public static AuthResult Fail(string code, string message) => new(false, null, null, null, code, message);
+}
 
 /// <summary>Fields submitted by a guest on the Web reader registration form.</summary>
 public sealed record RegisterVm(

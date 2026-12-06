@@ -35,7 +35,7 @@ public class ReaderService(LibraryDbContext db, UserManager<ApplicationUser> use
         }
         var registration = new RegisterVm(user.FullName, user.Email ?? email, user.PhoneNumber ?? "",
             request.Password, user.Address);
-        var profile = Reader.CreatePending(Guid.NewGuid(), registration);
+        var profile = Reader.CreatePending(user.Id, registration);
         profile.AccountId = user.Id;
         user.CardNumber = profile.CardCode;
         EnsureIdentitySuccess(await users.UpdateAsync(user));
