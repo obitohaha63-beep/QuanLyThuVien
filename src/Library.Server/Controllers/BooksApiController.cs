@@ -37,7 +37,9 @@ public class BooksApiController(IBookService catalog) : ControllerBase
     public async Task<ActionResult<OperationResult>> AddBookAsync([FromBody] BookVm model)
     {
         var result = await catalog.AddBookAsync(model);
-        return result.Success ? Ok(result) : BadRequest(result);
+       if (result.Success)
+            return Created($"/api/books/{result.EntityId}", result);
+        return result.ErrorCode == "ISBN_EXISTS" ? Conflict(result) : BadRequest(result);
     }
     /// <summary>Adds a batch of copies with server-generated unique barcodes.</summary>
     [Authorize(Roles = Roles.Staff), HttpPost("{bookId:int}/copies/batch")]
