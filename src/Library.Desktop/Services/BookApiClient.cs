@@ -34,13 +34,20 @@ public sealed class BookApiClient(LibraryApiClient api) : ApiClientBase(api)
     public async Task<OperationResult> UpdateBookAsync(int bookId, BookVm model)
         => ReadResult<OperationResult>(await Api.SaveAsync($"api/books/{bookId}", model, update: true));
 
+    /// <summary>Loads author, category, and publisher choices for catalog forms.</summary>
+    public Task<MetadataDto> GetMetadataAsync() => Api.GetAsync<MetadataDto>("api/books/metadata");
+
+    /// <summary>Uploads a selected cover image through the book-image API.</summary>
+    public Task<string> UploadImageAsync(string filePath) => Api.UploadBookImageAsync(filePath);
+
+    /// <summary>Deletes or archives a catalog entry through the documented books route.</summary>
+    public Task DeleteBookAsync(int bookId) => Api.DeleteAsync($"api/books/{bookId}");
+
     /// <summary>Asks the API to generate and save a batch of physical copy barcodes.</summary>
     public Task<JsonElement?> AddCopiesAsync(int bookId, int quantity, string shelf)
         => Api.AddCopiesAsync(bookId, quantity, shelf);
 
     /// <summary>Reads one successful typed catalog operation response.</summary>
     private static T ReadResult<T>(JsonElement? result)
-        => result.HasValue
-            ? JsonSerializer.Deserialize<T>(result.Value.GetRawText())!
-            : throw new InvalidOperationException("Máy chủ không trả về kết quả cập nhật đầu sách.");
+        => ApiClientBase.ReadResult<T>(result, "Máy chủ không trả về kết quả cập nhật đầu sách.");
 }
