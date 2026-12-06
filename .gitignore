@@ -5,6 +5,15 @@ obj/
 [Bb]uild/
 [Dd]ebug/
 [Rr]elease/
+**/artifacts/verify-bin/
+src/**/artifacts/
+tests/**/artifacts/
+artifacts/TestResults/
+artifacts/LibraryDatabase.Migrations.sql
+artifacts/database-migrations.generated.sql
+artifacts/review_page_*.png
+__pycache__/
+*.py[cod]
 
 # Visual Studio
 *.user
