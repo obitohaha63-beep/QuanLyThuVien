@@ -61,4 +61,10 @@ public class BorrowRequest
         LoanId = loanId;
         Status = "FULFILLED";
     }
+
+    /// <summary>Marks the request as fulfilled (parameterless overload for sequence diagram compatibility).</summary>
+    public void Fulfill()
+    {
+        Status = "FULFILLED";
+    }
 }

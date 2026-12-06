@@ -37,6 +37,10 @@ public sealed class FineService(LibraryDbContext db, IBusinessClock clock) : IFi
         return CalculateFineAsync(loan, item, businessDate, condition.ToString().ToUpperInvariant());
     }
 
+    /// <summary>Calculates a return fine using the sequence diagram signature (loan, now, condition string).</summary>
+    public Task<decimal> CalculateFineAsync(Loan loan, DateTime returnedAt, string condition)
+        => CalculateFineAsync(loan, returnedAt, Enum.Parse<CopyCondition>(condition, true));
+
     /// <summary>Lists fine records for one account or for the staff management screen.</summary>
     public Task<List<FineDto>> GetFinesAsync(string? readerId)
         => ListFinesAsync(query => string.IsNullOrWhiteSpace(readerId)

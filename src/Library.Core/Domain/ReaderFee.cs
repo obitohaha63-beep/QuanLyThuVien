@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Library.Core;
 
@@ -15,6 +16,7 @@ public class ReaderFee
     public bool Paid { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? PaidAt { get; set; }
+    [NotMapped] public DateOnly FeePeriodEnd => new(StartYear + Years, 12, 31);
 
     /// <summary>Calculates an annual fee from the current policy rate and requested term.</summary>
     public static decimal CalculateAmount(decimal annualRate, int years) => annualRate * years;

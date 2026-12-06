@@ -111,6 +111,7 @@ public interface IFineService
     Task<Fine> CreateFineAsync(FineVm model);
     Task CollectFineAsync(int fineId, decimal amountPaid, DateTime? paidAt = null);
     Task<OperationResult> CollectFineAsync(int fineId, decimal amountPaid, DateTime paidAt);
+    Task<decimal> CalculateFineAsync(Loan loan, DateTime returnedAt, string condition);
 }
 
 /// <summary>Contract for current and versioned circulation policy.</summary>

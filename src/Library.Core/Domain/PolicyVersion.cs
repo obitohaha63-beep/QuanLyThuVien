@@ -37,6 +37,23 @@ public class PolicyVersion
         ReservationLimit = model.ReservationLimit
     };
 
+    /// <summary>Creates a policy version from the ViewModel submitted by the Manager form.</summary>
+    public static PolicyVersion Create(PolicyVm model) => new()
+    {
+        MaxLoans = model.MaxLoans,
+        LoanDays = model.LoanDays,
+        BlockIfOverdue = model.BlockIfOverdue,
+        MaxRenewals = model.MaxRenewals,
+        RenewalDays = model.RenewalDays,
+        HoldHours = model.HoldHours,
+        CardYears = model.CardYears,
+        AnnualReaderFee = model.AnnualReaderFee,
+        LateFinePerDay = model.LateFinePerDay,
+        DamagedFineRate = model.DamagedFineRate,
+        LostFineRate = model.LostFineRate,
+        ReservationLimit = model.ReservationLimit
+    };
+
     /// <summary>Checks all policy values before a manager saves a new version.</summary>
     public ValidationResult Validate()
     {
