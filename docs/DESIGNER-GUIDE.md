@@ -1,31 +1,44 @@
-# Hướng dẫn tìm code trong Windows Forms
+# Hướng dẫn tìm và chỉnh giao diện Windows Forms
 
-## Form đăng nhập và cửa sổ chính
+Các đường dẫn dưới đây tính từ thư mục gốc solution.
 
-| Màn hình | File code | Hàm quan trọng |
+## Form đăng nhập và cửa sổ quản trị
+
+| Màn hình | File | Điểm vào chính |
 |---|---|---|
-| Đăng nhập | `src/Library.Desktop/FrmLogin.cs` | `btnLogin_Click` kiểm tra thông tin, gọi API login và chỉ mở cửa sổ chính khi xác thực thành công. |
-| Cửa sổ quản trị | `src/Library.Desktop/FrmMain.cs` | `ApplyRolePermissions(string role)` ẩn các tab chỉ dành cho Manager; các handler `*_Load` kết nối API tới control tương ứng. |
+| Đăng nhập | `src/Library.Desktop/FrmLogin.cs` | `btnLogin_Click` xác thực qua `AuthApiClient`; chỉ mở cửa sổ chính khi API trả về phiên hợp lệ. |
+| Cửa sổ chính | `src/Library.Desktop/FrmMain.cs` | `ApplyRolePermissions(string role)` ẩn tab Danh mục và Chính sách đối với role không phải Manager; các handler `*_Load` kết nối typed clients với UserControl. |
 
-## Màn hình theo nghiệp vụ PRD
+## Màn hình quản trị
 
-| Control | File code | Chức năng / handler để bắt đầu đọc |
+| UserControl | File | Nghiệp vụ / điểm bắt đầu đọc |
 |---|---|---|
-| `UcStaffManagement` | `Controls/UcStaffManagement.cs` | Tìm kiếm, tạo/cập nhật tài khoản và vai trò nhân viên. |
-| `UcBookManagement` | `Controls/UcBookManagement.cs` | Danh mục sách, tìm kiếm và lưu đầu sách. |
-| `UcCopyManagement` | `Controls/UcCopyManagement.cs` | Tạo lô bản sao, tìm và cập nhật bản sao. |
-| `UcReaderManagement` | `Controls/UcReaderManagement.cs` | Tra cứu/cập nhật hồ sơ độc giả. |
-| `UcFeeManagement` | `Controls/UcFeeManagement.cs` | `btnCreateAnnualFee_Click`, `btnCollectFee_Click`. |
-| `UcFineManagement` | `Controls/UcFineManagement.cs` | Tạo và thu khoản phạt. |
-| `UcPolicyManagement` | `Controls/UcPolicyManagement.cs` | Đọc/cập nhật chính sách thư viện; tab dành cho Manager. |
-| `UcBorrowing` | `Controls/UcBorrowing.cs` | `btnCreateLoan_Click`, `btnConfirmWebRequest_Click`. |
-| `UcReturn` | `Controls/UcReturn.cs` | `btnConfirmReturn_Click`. |
-| `UcReservationManagement` | `Controls/UcReservationManagement.cs` | Duyệt đặt trước, giữ bản và xác nhận nhận sách. |
-| `UcLoanHistory` | `Controls/UcLoanHistory.cs` | Tìm lịch sử, xem tình trạng và gia hạn khoản mượn. |
-| `UcStatistics` | `Controls/UcStatistics.cs` | Tải thống kê và xuất Excel. |
+| `UcBorrowing` | `src/Library.Desktop/Controls/UcBorrowing.cs` | Mượn tại quầy và hàng chờ yêu cầu mượn từ Web; `btnCreateLoan_Click`, `btnConfirmWebRequest_Click`. |
+| `UcReturn` | `src/Library.Desktop/Controls/UcReturn.cs` | Nhận trả bản sao; `btnConfirmReturn_Click`. |
+| `UcBookManagement` | `src/Library.Desktop/Controls/UcBookManagement.cs` | Tìm, tạo, cập nhật và xóa đầu sách. |
+| `UcCopyManagement` | `src/Library.Desktop/Controls/UcCopyManagement.cs` | Nạp danh mục đầu sách, tạo và quản lý bản sao. |
+| `UcStaffManagement` | `src/Library.Desktop/Controls/UcStaffManagement.cs` | Tra cứu nhân viên/tài khoản; tạo, cập nhật và phân quyền theo quyền API. |
+| `UcReaderManagement` | `src/Library.Desktop/Controls/UcReaderManagement.cs` | Tra cứu độc giả; chứa các tab Độc giả/Thẻ, Phí thẻ, Tiền phạt, Yêu cầu/Đặt trước và Thống kê/Báo cáo. |
+| `UcFeeManagement` | `src/Library.Desktop/Controls/UcFeeManagement.cs` | Tạo phí năm, ghi nhận thanh toán và tải lại phí; `btnCreateAnnualFee_Click`, `btnCollectFee_Click`. |
+| `UcFineManagement` | `src/Library.Desktop/Controls/UcFineManagement.cs` | Tải danh sách khoản phạt và ghi nhận thanh toán; khi đã chọn độc giả thì lọc theo độc giả đó. |
+| `UcReservationManagement` | `src/Library.Desktop/Controls/UcReservationManagement.cs` | Tải hàng chờ đặt trước, giữ bản, xác nhận nhận sách và hủy đặt trước. |
+| `UcLoanHistory` | `src/Library.Desktop/Controls/UcLoanHistory.cs` | Lọc lịch sử, chuyển trang và gia hạn khoản mượn. |
+| `UcStatistics` | `src/Library.Desktop/Controls/UcStatistics.cs` | Tải dashboard/bảng thống kê; xuất CSV hoặc Excel. |
+| `MetadataControl` | `src/Library.Desktop/Controls/MetadataControl.cs` | Quản lý danh mục tác giả, thể loại và nhà xuất bản. |
+| `UcPolicyManagement` | `src/Library.Desktop/Controls/UcPolicyManagement.cs` | Xem/cập nhật chính sách thư viện; chỉ Manager được mở tab. |
 
-## Designer và code-behind
+`UcReaderManagement` tạo và chứa các control phí, phạt, đặt trước và thống kê. Khi chọn độc giả, nó gửi hồ sơ đang chọn xuống các control liên quan; tab Tiền phạt cũng tải được toàn bộ khoản phạt khi chưa lọc độc giả.
 
-Các màn `FrmLogin`, `FrmMain`, `UcStaffManagement`, `UcBookManagement`, `UcCopyManagement`, `UcBorrowing`, `UcLoanHistory`, `UcPolicyManagement`, `MetadataControl` có file `.Designer.cs` và `.resx` tương ứng. Mở file `.cs` rồi bấm `Shift+F7` để mở Designer. Handler của các nút nghiệp vụ được nối trong Designer hoặc ở constructor của chính control.
+## Mở Designer
 
-Các control còn lại được dựng trực tiếp bằng code trong file `.cs`; mở file đó để chỉnh bố cục và handler. Tên lớp `Uc...` là tên dùng để đối chiếu với sơ đồ lớp PRD. Mọi lời gọi API nghiệp vụ đi qua client trong `Services`, rồi tới controller và service cùng tên nghiệp vụ phía server.
+Các lớp có cặp `.Designer.cs`/`.resx` hiện tại:
+
+- `FrmLogin`, `FrmMain`
+- `UcBorrowing`, `UcBookManagement`, `UcCopyManagement`, `UcLoanHistory`, `UcPolicyManagement`, `UcStaffManagement`
+- `MetadataControl`
+
+Mở file `.cs` tương ứng rồi chọn **View Designer** (hoặc nhấn `Shift+F7`) trong Visual Studio. Các màn còn lại tạo control trực tiếp trong file `.cs`, vì vậy bố cục và event handler nằm ngay trong code-behind. Với event bên trong một UserControl, chỉnh lớp UserControl đó thay vì event của control chứa nó trong `FrmMain`.
+
+## Lần theo yêu cầu từ giao diện tới server
+
+WinForms gọi các typed client trong `src/Library.Desktop/Services/`. Các client dùng chung `LibraryApiClient`/`ApiClientBase` để gửi yêu cầu tới Web API. Controller API chuyển tiếp tới service ở `src/Library.Server/Services/`; Razor MVC đi từ View tới controller MVC rồi service. Bảng ánh xạ theo từng tính năng nằm trong [UI-MAPPING-3.9.md](UI-MAPPING-3.9.md), còn chuỗi lớp và route nằm trong [PRD-TRACEABILITY.md](PRD-TRACEABILITY.md).
