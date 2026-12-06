@@ -117,7 +117,7 @@ public class BookService(LibraryDbContext db) : IBookService
         if (r.Year > DateTime.UtcNow.Year + 1 || !LoanRules.IsRelativeBookImage(r.ImagePath)) throw new BusinessException("VALIDATION", "Năm xuất bản hoặc đường dẫn ảnh tương đối không hợp lệ.");
         var isbnExists = await db.IsbnExistsAsync(r.Isbn);
         if (isbnExists && (!id.HasValue || !await db.Books.AnyAsync(book => book.Id == id && book.Isbn == r.Isbn)))
-            throw new BusinessException("ISBN_EXISTS", "ISBN đã tồn tại.");
+            throw new BusinessException("ISBN_EXISTS", "Trùng mã ISBN.");
         var authors = await db.Authors.Where(x => r.AuthorIds.Contains(x.Id)).ToListAsync();
         var categoryIds = r.CategoryIds.Length > 0 ? r.CategoryIds.Distinct().ToArray() : [r.CategoryId];
         var categories = await db.Categories.Where(x => categoryIds.Contains(x.Id)).ToListAsync();

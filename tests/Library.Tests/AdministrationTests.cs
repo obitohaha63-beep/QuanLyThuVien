@@ -20,7 +20,7 @@ public class AdministrationTests(SqlFixture f)
         var b = (await f.Manager.GetFromJsonAsync<Page<BookDto>>("/api/books"))!.Items.First();
         var r = new BookRequest { Title = "Sách thử", Isbn = b.Isbn, Year = 2026, ImagePath = "images/books/default.svg", CategoryId = b.CategoryId, PublisherId = b.PublisherId, AuthorIds = b.AuthorIds.ToArray() };
         var duplicate = await f.Librarian.PostAsJsonAsync("/api/books", r);
-        Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode); Assert.Contains("ISBN_EXISTS", await duplicate.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode); Assert.Contains("ISBN_EXISTS", await duplicate.Content.ReadAsStringAsync());
         r.Isbn = "978" + DateTime.UtcNow.Ticks.ToString()[^10..]; r.ImagePath = "D:/books/a.jpg";
         var absolute = await f.Librarian.PostAsJsonAsync("/api/books", r); Assert.Equal(HttpStatusCode.BadRequest, absolute.StatusCode); Assert.Contains("VALIDATION", await absolute.Content.ReadAsStringAsync());
     }
