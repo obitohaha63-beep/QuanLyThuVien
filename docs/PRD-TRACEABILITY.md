@@ -1,75 +1,46 @@
-# Đối chiếu mã nguồn với PRD
+# Truy vết nghiệp vụ với source hiện tại
 
-Nguồn yêu cầu: bản PDF `BaoCao_QuanLyThuVien_CSharp_nhom_12.pdf` do nhóm cung cấp. Đây là tài liệu chuẩn; mã nguồn được tổ chức để có thể tìm lớp và hàm theo sơ đồ lớp, sơ đồ tuần tự ở Mục 3.3. Công nghệ vẫn là C# / .NET 9, ASP.NET Core MVC + Razor, Web API, Windows Forms, Identity, EF Core và SQL Server.
+Tài liệu này giúp tìm luồng thực thi trong source. Tên class, method, DTO, route và vai trò dưới đây đã được đối chiếu với các file hiện có trong `src/`. Các mã 3.3.1–3.3.20 được giữ làm chỉ mục theo tài liệu báo cáo của nhóm; phần mô tả bên dưới ghi đường đi mà phần mềm hiện tại thực sự gọi. Không dùng bảng này để suy ra một lời gọi không có trong source.
 
-## Truy vết 20 sơ đồ tuần tự
+## Luồng nghiệp vụ
 
-| Sơ đồ | Tác nhân / giao diện | Trình tự lớp và hàm trong mã nguồn |
+| Mã luồng | Tác nhân / giao diện | Đường đi hiện thực trong source |
 |---|---|---|
-| 3.3.1 Đăng ký độc giả | Khách · Web | `AccountController.RegisterAsync(RegisterVm)` → `AuthService.RegisterReaderAsync(RegisterVm)` → `ReaderService.RegisterAsync(RegisterRequest)` → `LibraryDbContext.EmailExistsAsync` → tạo tài khoản Identity, role Reader và `Reader` → `SaveChangesAsync`. |
-| 3.3.2 Đăng nhập / đăng xuất | Độc giả · Web; nhân viên · Desktop | Web: `AccountController.LoginAsync(LoginVm)` → `AuthService.AuthenticateAsync(string,string)` → kiểm tra Identity → controller phát hành cookie. Desktop: `FrmLogin.btnLogin_Click` → `LibraryApiClient.LoginAsync` → `AuthApiController.LoginAsync` → cùng `AuthService` → cấp bearer token; `FrmMain.ApplyRolePermissions(string)` áp dụng quyền màn hình. |
-| 3.3.3 Hồ sơ cá nhân | Độc giả · Web | `AccountController.ProfileAsync` → `ReaderService.GetReaderProfileAsync(Guid)`; cập nhật: `AccountController.UpdateProfileAsync(ProfileVm)` → `ReaderService.UpdateReaderProfileAsync(Guid,ProfileVm)` → `Reader.UpdateProfile` → lưu. |
-| 3.3.4 Nhân viên và phân quyền | Quản lý · Desktop | `UcStaffManagement` → `LibraryApiClient` → `StaffApiController` → `StaffService.CreateStaffAsync(StaffVm)` / `AssignRoleAsync(string,string)` → `AdministrationService` và Identity. Endpoint quản trị yêu cầu role Manager. |
-| 3.3.5 Quản lý đầu sách | Thủ thư / Quản lý · Desktop | `UcBookManagement` → `BookApiClient` → `BooksApiController` → `BookService.AddBookAsync(BookVm)` / `UpdateBookAsync(int,BookVm)` → `Book.CreateFrom` → lưu. Biên mục dùng `MetadataControl` và `MetadataApiController`. |
-| 3.3.6 Tra cứu sách | Khách / Độc giả · Web; nhân viên · Desktop | Web: `CatalogController.IndexAsync(BookSearchVm)` → `BookService.SearchBooksAsync(BookSearchVm)` → `LibraryDbContext.SearchBooksAsync`. Desktop: `UcBookManagement` → `BookApiClient` → `BooksApiController`. |
-| 3.3.7 Quản lý bản sao | Thủ thư / Quản lý · Desktop | `UcCopyManagement` → `BookApiClient.AddCopiesAsync` → `BooksApiController.AddCopiesAsync` → `BookService.AddCopiesAsync(int,int,string)` → lặp tạo barcode, kiểm tra trùng và lưu. |
-| 3.3.8 Độc giả và thẻ | Thủ thư · Desktop | `UcReaderManagement` → `ReadersApiController` → `FeeService.CreateAnnualFeeAsync(Guid,int)` → `ReaderService.IssueOrRenewCardAsync(Guid,int)` → tạo `ReaderFee`. Thu đủ phí ở sơ đồ 3.3.20 mới kích hoạt/gia hạn thẻ. |
-| 3.3.9 Chính sách | Quản lý · Desktop | `UcPolicyManagement` → `PoliciesApiController.UpdatePolicyAsync(PolicyVm)` → `PolicyService.UpdatePolicyAsync(PolicyVm)` → `AdministrationService.SavePolicyAsync` → `PolicyVersion.Validate` → lưu phiên bản chính sách mới. |
-| 3.3.10 Chi tiết sách và đánh giá | Khách / Độc giả · Web | `CatalogController.DetailsAsync(int)` → `BookService.GetBookDetailAsync(int)`; gửi đánh giá: `CatalogController.SubmitReviewAsync(ReviewVm)` → `ReviewService.SubmitReviewAsync(Guid,ReviewVm)` → kiểm tra lịch sử mượn → `Review.Create` hoặc cập nhật `Review`. |
-| 3.3.11 Mượn tại quầy / xác nhận yêu cầu Web | Thủ thư · Desktop | `UcBorrowing.btnCreateLoan_Click` hoặc `btnConfirmWebRequest_Click` → `BorrowApiClient.CreateLoanAsync(CreateLoanDto)` → `BorrowsApiController.CreateLoanAsync(CreateLoanDto)` → `BorrowService.CreateLoanAsync(Guid,Guid,List<int>,int?)`. Service kiểm tra phí/phạt, hạn mức và `Reader.CanBorrow`; nhánh hợp lệ mở transaction, tạo `Loan`, chuyển bản sao sang ON_LOAN, gọi `BorrowRequest.Fulfill` nếu có, lưu rồi commit. |
-| 3.3.12 Đặt trước sách | Độc giả · Web | `BorrowController.ReserveAsync(int)` → `ReservationService.PlaceReservationAsync(Guid,int)` → `ReaderService.CreateReservationAsync` → kiểm tra điều kiện và hàng đợi → `Reservation.Create` → lưu. |
-| 3.3.13 Nhận trả và tính phạt | Thủ thư · Desktop | `UcReturn.btnConfirmReturn_Click` → `BorrowApiClient.ReturnBookAsync(ReturnBookDto)` → `BorrowsApiController.ReturnBookAsync(ReturnBookDto)` → `BorrowService.ReturnBookAsync(string,CopyCondition,Guid)` → `LibraryDbContext.GetOpenLoanByBarcodeAsync` → `FineService.CalculateFineAsync(Loan,DateTime,CopyCondition)`. Nhánh số phạt lớn hơn 0 tạo `Fine`; sau đó cập nhật `LoanItem`, `Loan.Close`, `BookCopy.UpdateConditionStatus`, lưu và commit. |
-| 3.3.14 Gia hạn | Độc giả · Web; nhân viên · Desktop | Web: `BorrowController.ExtendAsync(int)` → `BorrowService.RenewLoanAsync(Guid,int,bool)`. Desktop: `UcLoanHistory` → `BorrowApiClient` → `BorrowsApiController` → `BorrowService.RenewLoanDateAsync`. Service kiểm tra hạn, số lần, phí/phạt và đặt trước; `Loan.CanRenew` kiểm tra nghiệp vụ trước khi cập nhật hạn trả. |
-| 3.3.15 Phiếu phạt và thu phạt | Thủ thư · Desktop | `UcFineManagement` → `FinesApiController` → `FineService.CreateFineAsync(FineVm)` / `CollectFineAsync(int,decimal,DateTime)` → `Fine.Create` / `Fine.MarkPaid` → lưu. |
-| 3.3.16 Duyệt đặt trước / nhận sách | Thủ thư · Desktop | `UcReservationManagement` → `ReservationsApiController.MarkReadyAsync` / `MarkPickedUpAsync` → `ReservationService.MarkReadyAsync` / `MarkPickedUpAsync` → gán bản sao bằng `Reservation.SetReady`; khi nhận sách, tạo phiếu mượn và cập nhật hàng đợi. |
-| 3.3.17 Lịch sử mượn trả | Độc giả · Web; nhân viên · Desktop | Web: `BorrowController.HistoryAsync(HistoryFilterVm)` → `BorrowService.GetBorrowHistoryAsync(Guid?,HistoryFilterVm)`. Desktop: `UcLoanHistory` → `BorrowApiClient.GetBorrowHistoryAsync(Guid?,HistoryFilterVm)` → `BorrowsApiController.GetBorrowHistoryAsync` → truy vấn và phân trang. |
-| 3.3.18 Thống kê và Excel | Thủ thư / Quản lý · Desktop | `UcStatistics` → `ReportApiClient.BuildLoanStatisticsAsync` / `ExportExcelAsync` → `ReportsApiController` → `ReportService.BuildLoanStatisticsAsync(DateTime,DateTime)` / `ExportExcelAsync(DateTime,DateTime)`. Báo cáo gồm tổng quan, lượt mượn, xếp hạng và sách quá hạn. |
-| 3.3.19 Yêu cầu mượn Web | Độc giả · Web | `BorrowController.CreateRequestAsync(BorrowRequestVm)` → `BorrowService.SubmitBorrowRequestAsync(Guid,int)` → kiểm tra thẻ/phí/phạt/hạn mức → chọn bản sẵn sàng → tạo `BorrowRequest`, giữ bản đến hạn; yêu cầu hết hạn được giải phóng trước lần xử lý tiếp theo. |
-| 3.3.20 Phí thẻ hằng năm | Độc giả · Web; thủ thư · Desktop | Web: `ReaderController.FeesAsync` → `FeeService.GetReaderFeesAsync(Guid)`. Desktop: `UcFeeManagement.btnCreateAnnualFee_Click` / `btnCollectFee_Click` → `FeeApiClient` → `FeesApiController` → `FeeService.CalculateAnnualFee` / `CreateAnnualFeeAsync` / `RecordPaymentAsync` → `ReaderFee.Create` / `MarkPaid` → `Reader.ExtendCardExpiry`. |
+| **3.3.1 Đăng ký độc giả** | Khách · Web | `Views/Account/Register.cshtml` → `AccountController.RegisterAsync(RegisterVm)` → `IAuthService.RegisterReaderAsync` / `AuthService` → kiểm tra email, tạo Identity user và role Reader, tạo hồ sơ qua `Reader.CreatePending`, lưu qua `LibraryDbContext`. |
+| **3.3.2 Đăng nhập / đăng xuất** | Độc giả · Web; nhân viên · Desktop | Web: `AccountController.LoginAsync(LoginVm)` → `IAuthService.AuthenticateAsync` → `SignInManager.PasswordSignInAsync` cấp cookie cho Reader; `LogoutAsync` xóa cookie. Desktop: `FrmLogin.btnLogin_Click` → `AuthApiClient.LoginAsync` → `LibraryApiClient.LoginAsync` → `AuthApiController.LoginAsync` (`POST /api/auth/login`), sau đó `GET /api/auth/me`; `FrmMain.ApplyRolePermissions(role)` ẩn các tab Manager-only. |
+| **3.3.3 Hồ sơ độc giả** | Độc giả · Web | `AccountController.ProfileAsync` lấy account ID, tìm reader profile, phí và phạt rồi hiển thị `ProfileVm`. Cập nhật: `UpdateProfileAsync(ProfileVm)` → `IReaderService.UpdateReaderProfileAsync`; đổi mật khẩu: `ChangePassword(ChangePasswordRequest)` → `IReaderService.ChangePasswordAsync`. |
+| **3.3.4 Quản lý nhân viên / vai trò** | Quản lý · Desktop | `UcStaffManagement` → `StaffApiClient` → `StaffApiController` (`/api/users`, bí danh `/api/staff`) → `IStaffService` / `StaffService`. Các thao tác tạo nhân viên, phân vai trò và đặt lại mật khẩu có kiểm tra Manager tại API. |
+| **3.3.5 Quản lý đầu sách** | Thủ thư / Quản lý · Desktop | `UcBookManagement` → `BookApiClient` → `BooksApiController` (`/api/books`) → `IBookService` / `BookService` (`AddBookAsync`, `UpdateBookAsync`, `DeleteAsync`) → `LibraryDbContext`. |
+| **3.3.6 Tra cứu sách** | Khách / Độc giả · Web; nhân viên · Desktop | Web: `CatalogController.IndexAsync(BookSearchVm)` nạp metadata, kiểm tra năm lọc rồi gọi `IBookService.SearchBooksAsync`. Desktop: `UcBookManagement` → `BookApiClient` → `BooksApiController.SearchBooksAsync` → cùng `BookService`. |
+| **3.3.7 Quản lý bản sao** | Thủ thư / Quản lý · Desktop | `UcCopyManagement` → `CopyApiClient` → `CopiesApiController` (`/api/books/copies`, bí danh `/api/copies`) → `BookService` cho tìm/resolve/tạo/sửa/xóa bản sao. Tạo lô dùng `BooksApiController.AddCopiesAsync` → `BookService.AddCopiesAsync`. |
+| **3.3.8 Độc giả và thẻ** | Thủ thư · Desktop | `UcReaderManagement` → `ReaderApiClient` → `ReadersApiController` (`GET/PUT /api/readers`) → `ReaderService`. Cấp/gia hạn thẻ gọi `POST /api/readers/{readerProfileId}/card`; controller gọi `IFeeService.CreateAnnualFeeAsync`. Thanh toán được thực hiện riêng qua `FeesApiController` và `FeeService`. |
+| **3.3.9 Chính sách** | Quản lý · Desktop | `UcPolicyManagement` → `PolicyApiClient` → `PoliciesApiController` (`/api/policy` hoặc `/api/policies`) → `IPolicyService.GetCurrentPolicyAsync` / `UpdatePolicyAsync(PolicyVm)`. Controller giới hạn role Manager. |
+| **3.3.10 Chi tiết sách và đánh giá** | Khách / Độc giả · Web | `CatalogController.DetailsAsync(int)` → `IBookService.GetBookDetailAsync`, đồng thời nạp đánh giá qua `IReviewService.GetReviewsAsync`. POST đánh giá: `CatalogController.SubmitReviewAsync(ReviewVm)` → tìm reader profile → `IReviewService.SubmitReviewAsync`; kết quả được chuyển về trang chi tiết qua `TempData`. |
+| **3.3.11 Mượn tại quầy / xác nhận yêu cầu Web** | Thủ thư · Desktop | Mượn quầy: `UcBorrowing.btnCreateLoan_Click` → `CopyApiClient.ResolveBarcodesAsync` → `BorrowApiClient.CreateLoanAsync(CreateLoanDto)` → `BorrowsApiController.CreateLoanAsync` (`POST /api/borrows`) → `IBorrowService.CreateLoanAsync`. Xác nhận yêu cầu Web cũng kiểm tra yêu cầu đang `PENDING`, tra độc giả và barcode rồi gọi cùng `CreateLoanAsync`, kèm request ID. |
+| **3.3.12 Đặt trước sách** | Độc giả · Web | POST từ trang chi tiết tới `BorrowController.ReserveAsync(int)` → lấy reader profile → `IReservationService.PlaceReservationAsync` → lưu qua `LibraryDbContext`. |
+| **3.3.13 Nhận trả và tính phạt** | Thủ thư · Desktop | `UcReturn.btnConfirmReturn_Click` → `BorrowApiClient.ReturnBookAsync(ReturnBookDto)` → `BorrowsApiController.ReturnBookAsync` (`POST /api/borrows/return`) → `IBorrowService.ReturnBookAsync`; nghiệp vụ trả gọi `FineService` nếu cần tính/tạo khoản phạt, rồi trả `ReturnResult`. |
+| **3.3.14 Gia hạn** | Độc giả · Web; nhân viên · Desktop | Web: `BorrowController.ExtendAsync(int)` → `IBorrowService.RenewLoanAsync` cho reader profile đang đăng nhập. Desktop: `UcLoanHistory` → `BorrowApiClient.RenewLoanAsync` → `BorrowsApiController.RenewLoanForReaderAsync` → `IBorrowService`. Cả hai kết quả được hiển thị lại trong giao diện tương ứng. |
+| **3.3.15 Quản lý và thu tiền phạt** | Thủ thư · Desktop; độc giả · Web | Desktop: `UcFineManagement` → `FineApiClient` → `FinesApiController` (`GET/POST /api/fines`, `POST /api/fines/{id}/pay`) → `IFineService`. Web: phí/phạt của tài khoản hiện tại được nạp trong `AccountController.ProfileAsync` hoặc `MyLoansController`. |
+| **3.3.16 Xử lý đặt trước tại quầy** | Thủ thư · Desktop | `UcReservationManagement` → `ReservationApiClient` → `ReservationsApiController`: tải danh sách, `MarkReadyAsync` để giữ bản, `MarkPickedUpAsync` để xác nhận nhận sách và tạo phiếu, hoặc hủy. Nghiệp vụ chuyển tiếp tới `IReservationService`. |
+| **3.3.17 Lịch sử mượn trả** | Độc giả · Web; nhân viên · Desktop | Web: `MyLoansController.Index(...)` / `Details(int,int)` → `IBorrowService.GetBorrowHistoryAsync`. Desktop: `UcLoanHistory` → `BorrowApiClient.GetBorrowHistoryAsync` → `BorrowsApiController.GetBorrowHistoryAsync` → `IBorrowService`; kết quả có phân trang. |
+| **3.3.18 Thống kê và xuất báo cáo** | Thủ thư / Quản lý · Desktop | `UcStatistics` → `ReportApiClient` → `ReportsApiController` (`/api/reports/statistics`, dashboard, monthly-borrows, top-books, top-readers, overdue, export.xlsx, export.csv) → `IReportService` / `ReportService`. Desktop lưu byte nhận về bằng hộp thoại Save File. |
+| **3.3.19 Yêu cầu mượn Web** | Độc giả · Web; thủ thư · Desktop | Web: `Catalog/Details` POST Borrow → `BorrowController.CreateRequestAsync(BorrowRequestVm)` → `IBorrowService.SubmitBorrowRequestAsync`. Độc giả xem/hủy yêu cầu qua `MyLoansController` và `BorrowController`. Desktop: `UcBorrowing` tải hàng chờ qua `BorrowApiClient.GetBorrowRequestsAsync`; khi xác nhận, code hiện tại tra độc giả và bản sao rồi tạo phiếu qua `/api/borrows` với request ID. API `/api/borrow-requests` cũng có action riêng `ConfirmAsync`; màn Desktop hiện không gọi action đó. |
+| **3.3.20 Phí thẻ năm** | Độc giả · Web; thủ thư · Desktop | Web: `ReaderController.FeesAsync` và `MyLoansController` nạp phí của độc giả hiện tại qua reader/fee service. Desktop: `UcFeeManagement.btnCreateAnnualFee_Click` / `btnCollectFee_Click` → `FeeApiClient` → `FeesApiController` (`POST /api/fees`, `POST /api/fees/{id}/pay`) → `FeeService`. |
 
-## Hợp đồng public theo sơ đồ lớp
+## Lớp, xác thực và dữ liệu
 
-Các chữ ký dưới đây được giữ trong mã nguồn C#; mỗi lớp domain, controller và service chính nằm trong file riêng cùng tên lớp.
+- **Web:** Razor View → MVC controller (`AccountController`, `CatalogController`, `BorrowController`, `ReaderController`, `MyLoansController`) → service interface. Web độc giả dùng cookie authentication của ASP.NET Core Identity.
+- **Desktop:** `FrmLogin`/`FrmMain` và UserControl → client trong `Library.Desktop/Services` → API controller → service interface. API token được gắn qua `LibraryApiClient`/`ApiClientBase`; vai trò được kiểm tra bằng `[Authorize]` và tab Manager-only được xử lý ở `FrmMain.ApplyRolePermissions`.
+- **Service và persistence:** service theo nghiệp vụ nằm tại `src/Library.Server/Services`. Truy cập SQL Server đi qua `LibraryDbContext`/EF Core. `SeedData.InitializeAsync` áp dụng migrations và dữ liệu khởi tạo khi server khởi động.
+- **Kiểu ID:** code hiện dùng ID tự tăng `int` cho nhiều đối tượng màn hình/API; hồ sơ Reader/Staff dùng `Guid`; account Identity và token dùng `string`. Hãy tham chiếu contract thực tế trong `Library.Core/Contracts.cs`, `PrdContracts.cs` và entity tương ứng thay vì giả định mọi entity dùng cùng kiểu.
+- **API aliases:** ngoài route chính của từng controller còn có bí danh tương thích, ví dụ `/api/users` + `/api/staff`, `/api/policy` + `/api/policies`, `/api/books/copies` + `/api/copies`, và controller `/api/loans` cũ song song `/api/borrows`.
 
-| Lớp | Chữ ký public cần đối chiếu |
-|---|---|
-| `AccountController` | `RegisterAsync(RegisterVm): Task<IActionResult>`; `LoginAsync(LoginVm): Task<IActionResult>`; `LogoutAsync(): Task<IActionResult>`; `ProfileAsync(): Task<IActionResult>`; `UpdateProfileAsync(ProfileVm): Task<IActionResult>` |
-| `CatalogController` | `IndexAsync(BookSearchVm): Task<IActionResult>`; `DetailsAsync(int bookId): Task<IActionResult>`; `SubmitReviewAsync(ReviewVm): Task<IActionResult>` |
-| `BorrowController` | `CreateRequestAsync(BorrowRequestVm)`, `ReserveAsync(int bookId)`, `CancelReservationAsync(int reservationId)`, `ExtendAsync(int loanId)`, `HistoryAsync(HistoryFilterVm)` đều trả `Task<IActionResult>` |
-| `ReaderController` | `FeesAsync(): Task<IActionResult>`; `CardStatusAsync(): Task<IActionResult>` |
-| `FrmLogin` / `FrmMain` | `btnLogin_Click(object?,EventArgs): async void`; `ApplyRolePermissions(string): void` |
-| `BorrowService` | `CreateLoanAsync(Guid,Guid,List<int>,int?): Task<OperationResult>`; `ReturnBookAsync(string,CopyCondition,Guid): Task<ReturnResult>`; `RenewLoanAsync(Guid,int,bool): Task<OperationResult>`; `GetBorrowHistoryAsync(Guid?,HistoryFilterVm): Task<PagedResult<BorrowHistoryVm>>` |
-| `AuthService` | `RegisterReaderAsync(RegisterVm): Task<OperationResult>`; `AuthenticateAsync(string,string): Task<AuthResult>` |
-| `StaffService` | `CreateStaffAsync(StaffVm): Task<OperationResult>`; `AssignRoleAsync(string,string): Task<OperationResult>` |
-| `BookService` | `AddBookAsync(BookVm): Task<OperationResult>`; `AddCopiesAsync(int,int,string): Task<List<BookCopy>>`; `SearchBooksAsync(BookSearchVm): Task<PagedResult<BookListVm>>`; `GetBookDetailAsync(int): Task<BookDetailVm>` |
-| `ReviewService` | `SubmitReviewAsync(Guid,ReviewVm): Task<OperationResult>` |
-| `ReaderService` | `GetReaderProfileAsync(Guid): Task<ProfileVm>`; `UpdateReaderProfileAsync(Guid,ProfileVm): Task<OperationResult>`; `IssueOrRenewCardAsync(Guid,int): Task<ReaderFee>`; `GetReaderFeesAsync(Guid): Task<List<ReaderFeeVm>>` |
-| `FeeService` | `CalculateAnnualFee(decimal,int): decimal`; `CreateAnnualFeeAsync(Guid,int): Task<ReaderFee>`; `RecordPaymentAsync(int,decimal,DateTime): Task<OperationResult>` |
-| `FineService` | `CalculateFineAsync(Loan,DateTime,CopyCondition): Task<decimal>`; `CreateFineAsync(FineVm): Task<Fine>`; `CollectFineAsync(int,decimal,DateTime): Task<OperationResult>` |
-| `ReservationService` | `PlaceReservationAsync(Guid,int): Task<OperationResult>` |
-| `PolicyService` | `GetCurrentPolicyAsync(): Task<PolicyVersion>`; `UpdatePolicyAsync(PolicyVm): Task<OperationResult>` |
-| `ReportService` | `BuildLoanStatisticsAsync(DateTime,DateTime): Task<StatisticsVm>`; `ExportExcelAsync(DateTime,DateTime): Task<byte[]>` |
-| `BorrowApiClient` | `CreateLoanAsync(CreateLoanDto): Task<OperationResult>`; `ReturnBookAsync(ReturnBookDto): Task<ReturnResult>`; `GetBorrowHistoryAsync(Guid?,HistoryFilterVm): Task<PagedResult<BorrowHistoryVm>>` |
-| `FeeApiClient` | `CreateAnnualFeeAsync(CreateFeeDto): Task<ReaderFeeDto>`; `RecordPaymentAsync(int,PayFeeDto): Task<OperationResult>` |
-| `ReportApiClient` | `ExportExcelAsync(DateTime,DateTime): Task<byte[]>` |
-| `Reader`, `Loan`, `ReaderFee`, `Fine`, `BookCopy`, `LibraryDbContext` | `Reader.CanBorrow(PolicyVersion,bool,bool,int): ValidationResult`; `Reader.ExtendCardExpiry(DateTime): void`; `Loan.CanRenew(PolicyVersion,bool): ValidationResult`; `Loan.Close(DateTime): void`; `ReaderFee.CalculateAmount(decimal,int): decimal`; `ReaderFee.MarkPaid(decimal,DateTime): bool`; `Fine.Create(...)`; `BookCopy.UpdateConditionStatus(CopyCondition): void`; `LibraryDbContext.HasUnpaidFineAsync(Guid)`, `HasUnpaidFeeAsync(Guid)`, `BeginTransactionAsync()`, `SaveChangesAsync()` |
+## Quy tắc dùng tài liệu này khi dò lỗi
 
-## Tầng xử lý, nhánh và lỗi
+1. Tìm mã luồng trong bảng để biết View/UserControl và lớp server đầu tiên.
+2. Mở file class nêu trong `src/`; tìm đúng method bằng tìm kiếm trong IDE.
+3. Lần theo interface service được inject trong constructor của controller; implementation nằm ở file `*Service.cs` tương ứng.
+4. Nếu flow có nhiều endpoint, dựa theo lời gọi client trong UI để xác định endpoint thực tế. Đặc biệt, xác nhận yêu cầu Web ở Desktop hiện tạo phiếu bằng `BorrowApiClient.CreateLoanAsync`.
+5. Khi cập nhật code, cập nhật lại bảng này và [UI-MAPPING-3.9.md](UI-MAPPING-3.9.md) nếu class, method, route hoặc model hiển thị thay đổi.
 
-- Luồng Web đi từ Razor form → MVC controller → service → domain / `LibraryDbContext` → SQL Server. Luồng Desktop đi từ WinForms control → typed API client → API controller → service → domain / `LibraryDbContext` → SQL Server.
-- Tạo phiếu mượn kiểm tra đầu vào, vai trò, phí/phạt, thẻ, hạn mức và quá hạn trước transaction. Nhánh không hợp lệ trả `OperationResult` lỗi; nhánh hợp lệ mới bắt đầu transaction và thực hiện các bước tạo phiếu theo sơ đồ.
-- Nhận trả giữ nhánh `fineAmount > 0`; `BorrowService` đưa riêng bản sao đang trả vào ngữ cảnh tính phạt để một phiếu nhiều bản sao không lấy nhầm hạn trả. Khoản phạt và cập nhật trả được lưu trong cùng transaction.
-- Các thao tác hàng loạt và phân trang dùng vòng lặp tại nơi cần thiết: tạo bản sao, giải phóng yêu cầu hết hạn và tải các trang quá hạn khi xuất báo cáo.
-- `BusinessException` được chuyển thành mã lỗi HTTP ở middleware; các luồng MVC hiển thị lỗi qua `ModelState` hoặc `TempData`; các service theo hợp đồng trả `OperationResult` cho nhánh nghiệp vụ thất bại. API quản trị được chặn bằng role và endpoint authorization.
-
-## Cấu trúc mã nguồn sau khi tách lớp
-
-- `Library.Core/Domain`: mỗi entity như `Reader`, `Book`, `Loan`, `LoanItem`, `ReaderFee`, `Fine`, `Reservation`, `Review` có file cùng tên.
-- `Library.Server/Controllers`: mỗi controller Web/API có file riêng cùng tên controller.
-- `Library.Server/Services`: `BookService.cs`, `BorrowService.cs`, `ReaderService.cs` và các service theo nghiệp vụ đều tách riêng.
-- `Library.Desktop/Controls`: 12 màn hình quản trị theo PRD: `UcStaffManagement`, `UcBookManagement`, `UcCopyManagement`, `UcReaderManagement`, `UcFeeManagement`, `UcFineManagement`, `UcPolicyManagement`, `UcBorrowing`, `UcReturn`, `UcReservationManagement`, `UcLoanHistory`, `UcStatistics`.
-
-## Kiểm tra trong lần cập nhật này
-
-- `Library.Core`, `Library.Server` và `Library.Desktop` đã biên dịch riêng, không warning/error. Build dùng thư mục đầu ra kiểm tra để tránh đụng file DLL đang được server chạy sử dụng.
-- Chưa chạy bộ kiểm thử tự động và chưa xác nhận thao tác với SQL Server đang chạy.
+Tài liệu này mô tả source hiện hành; nó không ghi số test pass cố định. Cách chạy suite và yêu cầu SQL Server nằm trong [TESTING.md](TESTING.md).
