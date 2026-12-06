@@ -14,6 +14,19 @@ public class BookCopy
     /// <summary>Generates a short barcode for a newly registered physical copy.</summary>
     public static string GenerateUniqueBarcode() => "CP" + Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
 
+    /// <summary>Builds a readable barcode candidate for the selected book and copy sequence.</summary>
+    public static string GenerateUniqueBarcode(int bookId, int sequence)
+        => $"CP{bookId:D4}{sequence:D4}";
+
+    /// <summary>Creates an available physical copy using the book, barcode, and shelf from the diagram.</summary>
+    public static BookCopy Create(int bookId, string barcode, string shelf) => new()
+    {
+        BookId = bookId,
+        Code = barcode.Trim().ToUpperInvariant(),
+        Location = shelf.Trim(),
+        Status = "AVAILABLE"
+    };
+
     /// <summary>Marks a copy as temporarily held for a web request or reservation.</summary>
     public void HoldForRequest() => Status = "ON_HOLD";
 

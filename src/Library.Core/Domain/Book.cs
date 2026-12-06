@@ -18,6 +18,8 @@ public class Book
     public int PublisherId { get; set; }
     public Publisher Publisher { get; set; } = null!;
     public List<Author> Authors { get; set; } = [];
+    /// <summary>Join rows used by the class diagram's BookAuthors-to-Author navigation.</summary>
+    public List<BookAuthor> BookAuthors { get; set; } = [];
     // Books can belong to more than one category. CategoryId is kept as the primary category for older screens.
     public List<Category> Categories { get; set; } = [];
     public List<BookCopy> Copies { get; set; } = [];
@@ -31,4 +33,7 @@ public class Book
         ImagePath = request.ImagePath, CategoryId = request.CategoryId, PublisherId = request.PublisherId,
         Active = request.Active
     };
+
+    /// <summary>Creates a catalog entity from the ViewModel named in the PRD class dictionary.</summary>
+    public static Book CreateFrom(BookVm model) => CreateFrom((BookRequest)model);
 }
