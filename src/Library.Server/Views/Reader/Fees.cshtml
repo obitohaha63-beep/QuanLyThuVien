@@ -1,0 +1,21 @@
+@model ProfileVm
+@{ ViewData["Title"] = "Phí sử dụng thẻ"; var fees = (List<ReaderFeeVm>)ViewBag.ReaderFees; }
+<p class="ui-eyebrow">THẺ THƯ VIỆN</p>
+<h1 class="ui-title">Phí sử dụng<br/><em>theo năm.</em></h1>
+<section class="ui-card">
+    <p>Mã thẻ: <strong>@Model.CardNumber</strong></p>
+    <p>Hạn thẻ: <strong>@(Model.CardExpiresOn?.ToString("dd/MM/yyyy") ?? "Chưa kích hoạt")</strong></p>
+    <p>Trạng thái: <strong>@(Model.CardLocked ? "Đang khóa" : Model.Active ? "Hoạt động" : "Tài khoản ngưng hoạt động")</strong></p>
+</section>
+<section class="ui-section">
+    <h2 class="ui-heading">Lịch sử kỳ phí</h2>
+    <div class="ui-card table-responsive">
+        <table class="table"><thead><tr><th>Kỳ phí</th><th>Số tiền</th><th>Trạng thái</th><th>Ngày thu</th></tr></thead><tbody>
+        @foreach (var fee in fees)
+        {
+            <tr><td>@fee.StartYear – @(fee.StartYear + fee.Years - 1)</td><td>@fee.Amount.ToString("N0") đ</td><td>@(fee.Paid ? "Đã thanh toán" : "Chưa thanh toán")</td><td>@fee.PaidAt?.AddHours(7).ToString("dd/MM/yyyy")</td></tr>
+        }
+        </tbody></table>
+        @if (fees.Count == 0) { <p class="ui-empty">Chưa có khoản phí nào.</p> }
+    </div>
+</section>

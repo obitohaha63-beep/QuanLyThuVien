@@ -1,0 +1,10 @@
+@model RegisterVm
+@{ ViewData["Title"] = "Đăng ký độc giả"; }
+<div class="login-wrap"><p class="ui-eyebrow">BẮT ĐẦU HÀNH TRÌNH ĐỌC</p><h1 class="ui-title">Tạo tài khoản<br/><em>bạn đọc.</em></h1>
+<form asp-action="Register" method="post" class="ui-card"><div asp-validation-summary="All" class="ui-field-error"></div>
+<label class="ui-field">Họ và tên<input asp-for="FullName" autocomplete="name" required/></label>
+<label class="ui-field">Email<input asp-for="Email" type="email" autocomplete="email" required/></label>
+<label class="ui-field">Số điện thoại<input asp-for="PhoneNumber" type="tel" autocomplete="tel" inputmode="tel" pattern="(?:0|\+84)[\s().-]*[2-9](?:[\s().-]*[0-9]){8}" title="Nhập đủ 10 chữ số Việt Nam, ví dụ 0901234567 hoặc +84 90 123 4567." required/></label>
+<label class="ui-field">Địa chỉ<input asp-for="Address" autocomplete="street-address"/></label>
+<label class="ui-field">Mật khẩu<input asp-for="Password" type="password" autocomplete="new-password" minlength="8" required/></label>
+<button class="ui-button ui-button--primary w-100">Tạo tài khoản →</button><p class="ui-help mt-3">Sau khi đăng ký, bạn đăng nhập và xem phí sử dụng thẻ trong hồ sơ tài khoản.</p></form></div>
