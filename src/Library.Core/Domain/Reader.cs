@@ -61,12 +61,6 @@ public class Reader
     /// <summary>Extends card validity using the DateTime signature in the PRD class diagram.</summary>
     public void ExtendCardExpiry(DateTime expiryDate) => ExtendCardExpiry(DateOnly.FromDateTime(expiryDate));
 
-    /// <summary>Checks account, card, fee, fine, and loan-limit eligibility using the PRD signature.</summary>
-    public ValidationResult CanBorrow(PolicyVersion policy, bool hasUnpaidFee, bool hasUnpaidFine,
-        int activeLoanCount)
-        => CanBorrow(policy, hasUnpaidFee, hasUnpaidFine, activeLoanCount, hasOverdueLoan: false,
-            new BusinessClock().Today);
-
     /// <summary>Returns a validation result when a reader is blocked from borrowing.</summary>
     public ValidationResult CanBorrow(PolicyVersion policy, bool hasUnpaidFee, bool hasUnpaidFine,
         int activeLoanCount, bool hasOverdueLoan, DateOnly today)

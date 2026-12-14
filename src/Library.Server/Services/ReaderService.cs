@@ -200,9 +200,9 @@ public class ReaderService(LibraryDbContext db, UserManager<ApplicationUser> use
         => fees.GetReaderFeesAsync(readerId);
 
     /// <summary>Records full payment and extends the reader's card expiry date.</summary>
-    public async Task PayReaderFeeAsync(int feeId, decimal amountReceived, DateTime? paidAt = null)
+    public async Task PayReaderFeeAsync(int feeId, decimal amountReceived, DateTime paidAt)
     {
-        var result = await fees.RecordPaymentAsync(feeId, amountReceived, paidAt ?? clock.UtcNow);
+        var result = await fees.RecordPaymentAsync(feeId, amountReceived, paidAt);
         if (!result.Success)
             throw new BusinessException(result.ErrorCode ?? "FEE_PAYMENT", result.Message);
     }

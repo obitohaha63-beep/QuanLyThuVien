@@ -47,9 +47,8 @@ public class Loan
         => item.Status == "ON_LOAN" && item.DueDate >= today && item.RenewalCount < policy.MaxRenewals && !hasReservation;
 
     /// <summary>Checks whether this loan has an item eligible for renewal using the PRD signature.</summary>
-    public ValidationResult CanRenew(PolicyVersion policy, bool hasReservation)
+    public ValidationResult CanRenew(PolicyVersion policy, bool hasReservation, DateOnly today)
     {
-        var today = new BusinessClock().Today;
         var hasEligibleItem = Items.Any(item => item.Status == "ON_LOAN"
             && item.DueDate >= today && item.RenewalCount < policy.MaxRenewals);
         if (!hasEligibleItem || hasReservation)
@@ -59,13 +58,13 @@ public class Loan
 
     /// <summary>Validates the policy, reservation, unpaid-fee, and renewal-count rules in the PRD.</summary>
     public ValidationResult CanRenew(PolicyVersion policy, bool hasPendingReservation,
-        bool hasUnpaidFee, int currentRenewalCount)
+        bool hasUnpaidFee, int currentRenewalCount, DateOnly today)
     {
         if (hasPendingReservation) return new ValidationResult("Có độc giả khác đang chờ sách này.");
         if (hasUnpaidFee) return new ValidationResult("Phí sử dụng thẻ năm hiện tại chưa được thanh toán.");
         if (currentRenewalCount >= policy.MaxRenewals)
             return new ValidationResult("Đã sử dụng hết số lần gia hạn cho phép.");
-        if (!Items.Any(item => item.Status == "ON_LOAN" && item.DueDate >= new BusinessClock().Today))
+        if (!Items.Any(item => item.Status == "ON_LOAN" && item.DueDate >= today))
             return new ValidationResult("Sách đã quá hạn hoặc không còn đang được mượn.");
         return ValidationResult.Success!;
     }

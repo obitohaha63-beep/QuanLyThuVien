@@ -277,15 +277,17 @@ namespace Library.Server.Data.Migrations
 
                     b.Property<string>("Type")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("LoanItemId");
 
                     b.HasIndex("ReaderId");
 
                     b.HasIndex("ReaderProfileId");
+
+                    b.HasIndex("LoanItemId", "Type")
+                        .IsUnique()
+                        .HasFilter("[LoanItemId] IS NOT NULL");
 
                     b.ToTable("Fines");
                 });

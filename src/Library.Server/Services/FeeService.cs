@@ -33,14 +33,6 @@ public sealed class FeeService(LibraryDbContext db, UserManager<ApplicationUser>
         return await CreateAnnualFeeRecordAsync(reader.AccountId, years);
     }
 
-    /// <summary>Records a payment and applies the matching fee period to the reader card.</summary>
-    public async Task RecordPaymentAsync(int feeId, decimal amountPaid, DateTime? paidAt = null)
-    {
-        var result = await RecordPaymentAsync(feeId, amountPaid, paidAt ?? clock.UtcNow);
-        if (!result.Success)
-            throw new BusinessException(result.ErrorCode ?? "FEE_PAYMENT", result.Message);
-    }
-
     /// <summary>Records payment using the timestamp and operation-result contract in the PRD.</summary>
     public async Task<OperationResult> RecordPaymentAsync(int feeId, decimal amountPaid, DateTime paidAt)
     {
