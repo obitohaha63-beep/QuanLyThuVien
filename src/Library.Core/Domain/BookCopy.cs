@@ -16,7 +16,7 @@ public class BookCopy
 
     /// <summary>Builds a readable barcode candidate for the selected book and copy sequence.</summary>
     public static string GenerateUniqueBarcode(int bookId, int sequence)
-        => $"CP{bookId:D4}{sequence:D4}";
+        => $"CP{bookId:D6}{sequence:D6}";
 
     /// <summary>Creates an available physical copy using the book, barcode, and shelf from the diagram.</summary>
     public static BookCopy Create(int bookId, string barcode, string shelf) => new()

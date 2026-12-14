@@ -86,7 +86,6 @@ public interface IFeeService
     Task<List<ReaderFeeVm>> GetReaderFeesAsync(Guid readerProfileId);
     Task<int> CreateAnnualFeeAsync(string readerId, int years);
     Task<ReaderFee> CreateAnnualFeeAsync(Guid readerProfileId, int years);
-    Task RecordPaymentAsync(int feeId, decimal amountPaid, DateTime? paidAt = null);
     Task<OperationResult> RecordPaymentAsync(int feeId, decimal amountPaid, DateTime paidAt);
 }
 

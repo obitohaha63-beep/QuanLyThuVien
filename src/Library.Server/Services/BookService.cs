@@ -1,6 +1,7 @@
 using Library.Core;
 using Library.Server.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 namespace Library.Server.Services;
 /// <summary>Implements book search, detail, and catalog maintenance used by Web and desktop flows.</summary>
 public class BookService(LibraryDbContext db) : IBookService
@@ -175,20 +176,80 @@ public class BookService(LibraryDbContext db) : IBookService
 
         var copies = new List<BookCopy>(quantity);
         var newBarcodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var baseSequence = await db.Copies.CountAsync(copy => copy.BookId == bookId);
+
         for (var i = 0; i < quantity; i++)
         {
-            var sequence = await db.Copies.CountAsync(copy => copy.BookId == bookId) + i + 1;
+            var sequence = baseSequence + i + 1;
             var barcode = BookCopy.GenerateUniqueBarcode(bookId, sequence);
-            while (newBarcodes.Contains(barcode) || await db.BarcodeExistsAsync(barcode))
-                barcode = BookCopy.GenerateUniqueBarcode(bookId, ++sequence);
 
-            newBarcodes.Add(barcode);
-            copies.Add(BookCopy.Create(bookId, barcode, shelf));
+            // Retry loop to handle race conditions on unique barcode constraint
+            const int maxRetries = 10;
+            for (int attempt = 0; attempt < maxRetries; attempt++)
+            {
+                if (newBarcodes.Contains(barcode) || await db.BarcodeExistsAsync(barcode))
+                {
+                    barcode = BookCopy.GenerateUniqueBarcode(bookId, ++sequence);
+                    continue;
+                }
+
+                newBarcodes.Add(barcode);
+                copies.Add(BookCopy.Create(bookId, barcode, shelf));
+                break;
+            }
+
+            if (!newBarcodes.Contains(barcode))
+                throw new BusinessException("BARCODE_GENERATION_FAILED", "Không thể tạo mã vạch duy nhất sau nhiều lần thử.");
         }
 
-        db.Copies.AddRange(copies);
-        await db.SaveChangesAsync();
+        // Use retry logic for SaveChanges to handle concurrent barcode conflicts
+        await SaveWithRetryAsync(copies);
         return copies;
+    }
+
+    /// <summary>Saves copies with retry logic for unique constraint violations.</summary>
+    private async Task SaveWithRetryAsync(List<BookCopy> copies)
+    {
+        const int maxRetries = 3;
+        for (int attempt = 0; attempt < maxRetries; attempt++)
+        {
+            try
+            {
+                db.Copies.AddRange(copies);
+                await db.SaveChangesAsync();
+                return;
+            }
+            catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+            {
+                if (attempt == maxRetries - 1) throw;
+                // Clear the tracked entities and regenerate barcodes for conflicting copies
+                foreach (var copy in copies)
+                    db.Entry(copy).State = EntityState.Detached;
+
+                // Regenerate barcodes for all copies and retry
+                var baseSequence = await db.Copies.CountAsync(copy => copy.BookId == copies[0].BookId);
+                var newBarcodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < copies.Count; i++)
+                {
+                    var sequence = baseSequence + i + 1;
+                    var barcode = BookCopy.GenerateUniqueBarcode(copies[i].BookId, sequence);
+                    while (newBarcodes.Contains(barcode) || await db.BarcodeExistsAsync(barcode))
+                        barcode = BookCopy.GenerateUniqueBarcode(copies[i].BookId, ++sequence);
+                    newBarcodes.Add(barcode);
+                    copies[i] = BookCopy.Create(copies[i].BookId, barcode, copies[i].Location);
+                }
+                await Task.Delay(50 * (attempt + 1)); // Small backoff
+            }
+        }
+    }
+
+    /// <summary>Checks if a DbUpdateException is caused by a unique constraint violation.</summary>
+    private static bool IsUniqueConstraintViolation(DbUpdateException ex)
+    {
+        // SQL Server error numbers for unique constraint violation: 2601, 2627
+        return ex.InnerException?.Message.Contains("UNIQUE") == true
+            || ex.InnerException?.Message.Contains("duplicate") == true
+            || ex.InnerException?.Message.Contains("IX_Copies_Code") == true;
     }
 
     /// <summary>Searches physical copies for the copy-management and barcode-selection screens.</summary>
@@ -224,20 +285,53 @@ public class BookService(LibraryDbContext db) : IBookService
         InputValidation.EnsureValid(request);
         if (!await db.Books.AnyAsync(book => book.Id == request.BookId))
             throw new BusinessException("BOOK", "Đầu sách không tồn tại.");
+
         var sequence = await db.Copies.CountAsync(copy => copy.BookId == request.BookId) + 1;
         var barcode = string.IsNullOrWhiteSpace(request.Code)
             ? BookCopy.GenerateUniqueBarcode(request.BookId, sequence)
             : request.Code.Trim().ToUpperInvariant();
-        while (await db.BarcodeExistsAsync(barcode))
+
+        // If user provided a custom code, check once and fail if exists
+        if (!string.IsNullOrWhiteSpace(request.Code))
         {
-            if (!string.IsNullOrWhiteSpace(request.Code))
+            if (await db.BarcodeExistsAsync(barcode))
                 throw new BusinessException("CODE_EXISTS", "Mã bản sao đã tồn tại, không được tái sử dụng.");
-            barcode = BookCopy.GenerateUniqueBarcode(request.BookId, ++sequence);
         }
+        else
+        {
+            // For auto-generated barcodes, retry on conflict
+            const int maxRetries = 10;
+            for (int attempt = 0; attempt < maxRetries; attempt++)
+            {
+                if (!await db.BarcodeExistsAsync(barcode))
+                    break;
+                barcode = BookCopy.GenerateUniqueBarcode(request.BookId, ++sequence);
+            }
+        }
+
         var copy = BookCopy.Create(request.BookId, barcode, request.Location);
         db.Copies.Add(copy);
-        await db.SaveChangesAsync();
-        return copy.Id;
+
+        // Retry on unique constraint violation
+        const int maxSaveRetries = 3;
+        for (int attempt = 0; attempt < maxSaveRetries; attempt++)
+        {
+            try
+            {
+                await db.SaveChangesAsync();
+                return copy.Id;
+            }
+            catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+            {
+                if (attempt == maxSaveRetries - 1) throw;
+                db.Entry(copy).State = EntityState.Detached;
+                barcode = BookCopy.GenerateUniqueBarcode(request.BookId, ++sequence);
+                copy = BookCopy.Create(request.BookId, barcode, request.Location);
+                db.Copies.Add(copy);
+                await Task.Delay(50 * (attempt + 1));
+            }
+        }
+        return copy.Id; // Should not reach here
     }
 
     /// <summary>Updates a copy's shelf and an allowed non-circulation status.</summary>

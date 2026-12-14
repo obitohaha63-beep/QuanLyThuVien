@@ -32,8 +32,10 @@ public sealed class FineService(LibraryDbContext db, IBusinessClock clock) : IFi
             ?? throw new BusinessException("LOAN_ITEM", "Không còn bản sách đang mượn trong phiếu.");
         var utcReturnedAt = returnedAt.Kind == DateTimeKind.Utc
             ? returnedAt : DateTime.SpecifyKind(returnedAt, DateTimeKind.Utc);
-        var businessTimeZone = TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time");
-        var businessDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcReturnedAt, businessTimeZone));
+        var vietnamTimeZone = TimeZoneInfo.FindSystemTimeZoneById(OperatingSystem.IsWindows()
+            ? "SE Asia Standard Time"
+            : "Asia/Ho_Chi_Minh");
+        var businessDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcReturnedAt, vietnamTimeZone));
         return CalculateFineAsync(loan, item, businessDate, condition.ToString().ToUpperInvariant());
     }
 

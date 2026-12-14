@@ -41,7 +41,9 @@ public class BorrowService(LibraryDbContext db, IBusinessClock clock) : IBorrowS
         var eligibility = readerProfile.CanBorrow(policy,
             await db.HasUnpaidFeeAsync(readerProfile.Id),
             await db.HasUnpaidFineAsync(readerProfile.Id),
-            await activeLoans.CountAsync() + codes.Length);
+            await activeLoans.CountAsync() + codes.Length,
+            hasOverdueLoan: false,
+            clock.Today);
         if (eligibility != System.ComponentModel.DataAnnotations.ValidationResult.Success)
             throw new BusinessException("READER_INELIGIBLE", eligibility.ErrorMessage ?? "Độc giả chưa đủ điều kiện mượn.");
         if (await activeLoans.AnyAsync(row => row.DueDate < clock.Today) && policy.BlockIfOverdue)
@@ -125,7 +127,8 @@ public class BorrowService(LibraryDbContext db, IBusinessClock clock) : IBorrowS
         var hasUnpaidFine = await db.HasUnpaidFineAsync(readerProfile.Id);
         activeLoans = db.LoanItems.Where(row => row.Loan.ReaderId == request.ReaderId && row.Status == "ON_LOAN");
         var currentLoanCount = await activeLoans.CountAsync();
-        eligibility = readerProfile.CanBorrow(policy, hasUnpaidFee, hasUnpaidFine, currentLoanCount + codes.Length);
+        eligibility = readerProfile.CanBorrow(policy, hasUnpaidFee, hasUnpaidFine, currentLoanCount + codes.Length,
+            hasOverdueLoan: false, clock.Today);
         if (eligibility != System.ComponentModel.DataAnnotations.ValidationResult.Success)
             throw new BusinessException("READER_INELIGIBLE", eligibility.ErrorMessage ?? "Độc giả chưa đủ điều kiện mượn.");
         if (await activeLoans.AnyAsync(row => row.DueDate < clock.Today) && policy.BlockIfOverdue)
@@ -305,14 +308,18 @@ public class BorrowService(LibraryDbContext db, IBusinessClock clock) : IBorrowS
         var policy = item.Loan.PolicyVersion;
         var lateDays = Math.Max(0, clock.Today.DayNumber - item.DueDate.DayNumber);
         var lateAmount = lateDays * policy.LateFinePerDay;
-        var totalFine = await FineService.CalculateFineAsync(item.Loan, item, clock.Today, condition);
-        var conditionAmount = totalFine - lateAmount;
+        var conditionFine = condition switch
+        {
+            "DAMAGED" => policy.DamagedFineRate,
+            "LOST" => policy.LostFineRate,
+            _ => 0m
+        };
         if (lateAmount > 0)
             db.Fines.Add(Fine.Create(item.Loan.ReaderId, item.Loan.ReaderProfileId, item.Id, "LATE", lateAmount));
-        if (conditionAmount > 0)
+        if (conditionFine > 0)
         {
             var type = condition == "DAMAGED" ? "DAMAGE" : "LOST";
-            db.Fines.Add(Fine.Create(item.Loan.ReaderId, item.Loan.ReaderProfileId, item.Id, type, conditionAmount));
+            db.Fines.Add(Fine.Create(item.Loan.ReaderId, item.Loan.ReaderProfileId, item.Id, type, conditionFine));
         }
         if (condition == "GOOD") await HoldNextReservationAsync(item.BookCopy.BookId, item.BookCopy.Id, policy);
         await db.SaveChangesAsync();
@@ -346,12 +353,12 @@ public class BorrowService(LibraryDbContext db, IBusinessClock clock) : IBorrowS
         if (hasReservation)
             throw new BusinessException("RENEW_RESERVED", "Có độc giả khác đang chờ sách này.");
         var hasUnpaidFee = await db.HasUnpaidFeeAsync(item.Loan.ReaderProfileId);
-        var loanEligibility = item.Loan.CanRenew(policy, hasReservation, hasUnpaidFee, item.RenewalCount);
+        var loanEligibility = item.Loan.CanRenew(policy, hasReservation, hasUnpaidFee, item.RenewalCount, clock.Today);
         if (loanEligibility != System.ComponentModel.DataAnnotations.ValidationResult.Success
             || !item.Loan.CanRenew(item, policy, hasReservation, clock.Today))
             throw new BusinessException("BR-07", "Không đủ điều kiện gia hạn (BR-07)");
         // Gia hạn đúng chi tiết đang chọn; Loan.UpdateDueDate vẫn xử lý theo aggregate trong diagram.
-        new Loan { Items = [item] }.UpdateDueDate(policy.RenewalDays);
+        item.Loan.UpdateDueDate(item, policy.RenewalDays);
         await db.SaveChangesAsync();
         return item.DueDate;
     }
@@ -406,7 +413,8 @@ public class BorrowService(LibraryDbContext db, IBusinessClock clock) : IBorrowS
             var hasUnpaidFine = await db.HasUnpaidFineAsync(readerId);
             var activeLoans = db.LoanItems.Where(item => item.Loan.ReaderProfileId == readerId && item.Status == "ON_LOAN");
             var activeLoanCount = await activeLoans.CountAsync();
-            var eligibility = reader.CanBorrow(policy, hasUnpaidFee, hasUnpaidFine, activeLoanCount + copyIds.Count);
+            var eligibility = reader.CanBorrow(policy, hasUnpaidFee, hasUnpaidFine, activeLoanCount + copyIds.Count,
+                hasOverdueLoan: false, clock.Today);
             if (eligibility != System.ComponentModel.DataAnnotations.ValidationResult.Success)
             {
                 var errorCode = !reader.Active || reader.CardStatus != "ACTIVE" || reader.CardExpiry < clock.Today
@@ -451,7 +459,8 @@ public class BorrowService(LibraryDbContext db, IBusinessClock clock) : IBorrowS
             hasUnpaidFine = await db.HasUnpaidFineAsync(readerId);
             activeLoans = db.LoanItems.Where(item => item.Loan.ReaderProfileId == readerId && item.Status == "ON_LOAN");
             activeLoanCount = await activeLoans.CountAsync();
-            eligibility = reader.CanBorrow(policy, hasUnpaidFee, hasUnpaidFine, activeLoanCount + copyIds.Count);
+            eligibility = reader.CanBorrow(policy, hasUnpaidFee, hasUnpaidFine, activeLoanCount + copyIds.Count,
+                hasOverdueLoan: false, clock.Today);
             if (eligibility != System.ComponentModel.DataAnnotations.ValidationResult.Success)
                 throw new BusinessException("LOAN_LIMIT", eligibility.ErrorMessage ?? "Độc giả chưa đủ điều kiện mượn.");
             if (await activeLoans.AnyAsync(item => item.DueDate < clock.Today) && policy.BlockIfOverdue)
@@ -587,7 +596,8 @@ public class BorrowService(LibraryDbContext db, IBusinessClock clock) : IBorrowS
         var activeLoans = db.LoanItems.Where(x => x.Loan.ReaderId == readerId && x.Status == "ON_LOAN");
         var pendingRequests = await db.BorrowRequests.CountAsync(x => x.ReaderId == readerId && x.Status == "PENDING" && x.ExpiresAt > clock.UtcNow);
         var profileCheck = profile.CanBorrow(policy, await db.HasUnpaidFeeAsync(profile.Id),
-            await db.HasUnpaidFineAsync(profile.Id), await activeLoans.CountAsync() + pendingRequests + 1);
+            await db.HasUnpaidFineAsync(profile.Id), await activeLoans.CountAsync() + pendingRequests + 1,
+            hasOverdueLoan: false, clock.Today);
         if (profileCheck != System.ComponentModel.DataAnnotations.ValidationResult.Success)
             throw new BusinessException("READER_INELIGIBLE", profileCheck.ErrorMessage ?? "Độc giả chưa đủ điều kiện mượn.");
         if (await activeLoans.AnyAsync(x => x.DueDate < clock.Today) && policy.BlockIfOverdue)

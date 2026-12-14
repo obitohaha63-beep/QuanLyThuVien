@@ -199,6 +199,8 @@ public class LibraryDbContext(DbContextOptions<LibraryDbContext> options) : Iden
         b.Entity<LoanItem>().HasIndex(x => x.BookCopyId).IsUnique().HasFilter("[Status] = 'ON_LOAN'");
         b.Entity<LoanItem>().ToTable(t => t.HasCheckConstraint("CK_LoanItem_Return", "([Status] = 'ON_LOAN' AND [ReturnedAt] IS NULL) OR ([Status] = 'RETURNED' AND [ReturnedAt] IS NOT NULL)"));
         b.Entity<BookCopy>().ToTable(t => t.HasCheckConstraint("CK_Copy_Status", "[Status] IN ('AVAILABLE','ON_LOAN','ON_HOLD','DAMAGED','LOST','INACTIVE')"));
+        // Prevent duplicate fines of the same type for the same loan item
+        b.Entity<Fine>().HasIndex(x => new { x.LoanItemId, x.Type }).IsUnique().HasFilter("[LoanItemId] IS NOT NULL");
         b.Entity<PolicyVersion>().ToTable("PolicyVersion");
         b.Entity<PolicyVersion>().Property(x => x.AnnualReaderFee).HasPrecision(18, 2);
         b.Entity<PolicyVersion>().Property(x => x.LateFinePerDay).HasPrecision(18, 2);
