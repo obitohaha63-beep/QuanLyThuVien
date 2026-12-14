@@ -75,9 +75,6 @@ QuanLyThuVien/
 │       └── Services/              # 9 Typed HttpClients
 ├── tests/                         # 57 Unit tests + 7 UI tests
 ├── docs/
-│   ├── sequence_diagram.md        # 23 Sequence Diagrams (mô tả)
-│   ├── sequence_sd_3_6_8.puml     # PlantUML SD 3.6.8 (đã sửa)
-│   ├── sequence_sd_3_6_20b.puml   # PlantUML SD 3.6.20b (đã sửa)
 │   └── TruyVet_20_SequenceDiagram_theo_4_Folder.md  # Traceability matrix
 └── scripts/
     ├── Start-Poc.ps1              # Chạy toàn bộ
@@ -106,15 +103,3 @@ QuanLyThuVien/
 - `PRD-TRACEABILITY.md`, `UI-MAPPING-3.9.md` — Traceability & UI mapping
 
 ---
-
-## 👥 Nhóm thực hiện
-
-| MSSV | Họ tên | Phân công chính |
-|------|--------|-----------------|
-| 3124411276 | **Đinh Công Thành** | Trưởng nhóm; Kiến trúc 3 tầng, Web API, EF Core, Identity, lưu thông mượn/trả/phí, báo cáo |
-| 3124411220 | **Trần Huỳnh Phát** | Use Case, ERD, Physical Schema, SQL Server, kiểm thử |
-| 3124411016 | **Vũ Quốc Anh** | Windows Forms, 12 UserControls, Typed HttpClients, xuất Excel, Class Diagram |
-| 3124411110 | **Nguyễn Minh Huy** | Web Portal (MVC, Razor, Bootstrap), 20 Sequence Diagrams, phân quyền test |
-
-**Giảng viên hướng dẫn:** TS. Cao Thái Phương Thanh  
-**Năm học:** 2026 — Khoa Công nghệ Thông tin, Trường Đại học Sài Gòn
